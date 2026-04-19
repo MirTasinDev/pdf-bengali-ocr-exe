@@ -170,6 +170,8 @@ Use `backend/.env`:
 
 - `MAX_UPLOAD_MB` (default: `1024`)
 - `PDF_DPI` (default: `300`)
+- `OCR_RETRY_DPI` (default: `450`)
+- `OCR_MIN_PAGE_CHARS` (default: `80`)
 - `PDF_RENDERER` (default: `auto`, values: `auto`, `poppler`, `pypdfium2`)
 - `OCR_LANG` (default: `ben`)
 - `OCR_OEM` (default: `1`)

@@ -136,4 +136,9 @@ def _post_process_bangla_text(text: str) -> str:
     # Collapse excessive spaces while preserving line breaks.
     normalized = re.sub(r"[ \t]{2,}", " ", normalized)
     normalized = re.sub(r"\n{3,}", "\n\n", normalized)
+
+    # Common OCR ligature/line-fragment cleanup for Bangla.
+    normalized = normalized.replace(" ্", "্")
+    normalized = re.sub(r"([\u0980-\u09FF])\s+([\u0980-\u09FF])", r"\1 \2", normalized)
+
     return normalized.strip()

@@ -10,6 +10,23 @@ export default function App() {
   const [message, setMessage] = useState("");
   const [jobId, setJobId] = useState("");
   const [text, setText] = useState("");
+  const [copyMessage, setCopyMessage] = useState("");
+
+  const statusLabel = useMemo(() => {
+    if (status === "queued") {
+      return "Queued";
+    }
+    if (status === "processing") {
+      return "Processing";
+    }
+    if (status === "done") {
+      return "Completed";
+    }
+    if (status === "failed") {
+      return "Failed";
+    }
+    return "Idle";
+  }, [status]);
 
   const shouldPoll = useMemo(
     () => Boolean(jobId && (status === "queued" || status === "processing")),
@@ -32,6 +49,7 @@ export default function App() {
           const textResponse = await getJobText(jobId);
           setText(textResponse.text || "");
           setLoading(false);
+          setMessage("Extraction completed.");
           clearInterval(timer);
         }
         if (data.status === "failed") {
@@ -60,6 +78,7 @@ export default function App() {
     setProgress(0);
     setMessage("");
     setText("");
+    setCopyMessage("");
 
     try {
       const data = await createJob(file, "ben");
@@ -73,6 +92,50 @@ export default function App() {
     }
   };
 
+  const handleCopyText = async () => {
+    if (!text) {
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyMessage("Copied full text.");
+    } catch {
+      const temp = document.createElement("textarea");
+      temp.value = text;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand("copy");
+      document.body.removeChild(temp);
+      setCopyMessage("Copied full text.");
+    }
+
+    setTimeout(() => setCopyMessage(""), 1600);
+  };
+
+  const handleDownloadText = () => {
+    if (!text) {
+      return;
+    }
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `extracted-text-${Date.now()}.txt`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleClear = () => {
+    setText("");
+    setCopyMessage("");
+    setMessage("");
+    setProgress(0);
+    setStatus("idle");
+  };
+
   return (
     <main className="page">
       <header className="hero">
@@ -82,15 +145,14 @@ export default function App() {
 
       <section className="card">
         <form onSubmit={handleSubmit}>
-          <label className="label" htmlFor="pdf-file">
-            Upload PDF
-          </label>
+          <label className="label" htmlFor="pdf-file">Upload PDF</label>
           <input
             id="pdf-file"
             type="file"
             accept="application/pdf"
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
           />
+          <p className="file-note">{file ? `Selected: ${file.name}` : "No file selected"}</p>
           <button disabled={!file || loading} type="submit">
             {loading ? "Processing..." : "Extract Text"}
           </button>
@@ -98,9 +160,12 @@ export default function App() {
       </section>
 
       <section className="card">
-        <h2>Status</h2>
+        <div className="row-header">
+          <h2>Status</h2>
+          <span className={`status-chip status-${status}`}>{statusLabel}</span>
+        </div>
         <p>
-          <strong>Status:</strong> {status}
+          <strong>Job ID:</strong> {jobId || "-"}
         </p>
         <p>
           <strong>Progress:</strong> {progress}%
@@ -112,7 +177,15 @@ export default function App() {
       </section>
 
       <section className="card">
-        <h2>Extracted Text</h2>
+        <div className="row-header">
+          <h2>Extracted Text</h2>
+          <div className="inline-actions">
+            <button type="button" onClick={handleCopyText} disabled={!text}>Copy All Text</button>
+            <button type="button" onClick={handleDownloadText} disabled={!text}>Download TXT</button>
+            <button type="button" onClick={handleClear}>Clear</button>
+          </div>
+        </div>
+        {copyMessage ? <p className="success-note">{copyMessage}</p> : null}
         <pre className="result-text">{text || "No output yet."}</pre>
       </section>
     </main>

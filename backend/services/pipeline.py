@@ -76,6 +76,30 @@ def run_ocr_from_pdf_path(
             cleanup_path(preprocessed)
 
         text = max(variant_texts, key=_final_bangla_page_score)
+
+        # Retry low-content pages at higher DPI to recover missing lines.
+        if _needs_retry(text):
+            retry_image = pages_dir / f"page_{index:04d}_retry.png"
+            render_pdf_page(
+                pdf_path=pdf_path,
+                output_path=retry_image,
+                page_number=index,
+                dpi=settings.ocr_retry_dpi,
+            )
+
+            retry_variant_texts: list[str] = []
+            for variant in variants:
+                retry_preprocessed = preprocessed_dir / f"page_{index:04d}_{variant}_retry.png"
+                preprocess_image(retry_image, retry_preprocessed, variant=variant)
+                retry_variant_texts.append(extract_text(retry_preprocessed, lang=ocr_lang))
+                cleanup_path(retry_preprocessed)
+
+            retry_text = max(retry_variant_texts, key=_final_bangla_page_score)
+            if _final_bangla_page_score(retry_text) > _final_bangla_page_score(text):
+                text = retry_text
+
+            cleanup_path(retry_image)
+
         page_texts.append(text)
 
         cleanup_path(raw_image)
@@ -118,4 +142,19 @@ def _final_bangla_page_score(text: str) -> float:
         return 0.0
     bangla_chars = sum(1 for ch in text if "\u0980" <= ch <= "\u09FF")
     bad_markers = text.count("?") + text.count("�")
-    return (bangla_chars / total) - (bad_markers * 0.02)
+    non_empty_lines = [line for line in text.splitlines() if line.strip()]
+    line_bonus = min(len(non_empty_lines) * 0.01, 0.2)
+    return (bangla_chars / total) - (bad_markers * 0.02) + line_bonus
+
+
+def _needs_retry(text: str) -> bool:
+    stripped = text.strip()
+    if not stripped:
+        return True
+    if len(stripped) < settings.ocr_min_page_chars:
+        return True
+
+    non_empty_lines = [line for line in stripped.splitlines() if line.strip()]
+    if len(non_empty_lines) <= 2:
+        return True
+    return False

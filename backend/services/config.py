@@ -29,6 +29,8 @@ class Settings:
     temp_dir: Path = runtime_root / "temp"
     max_upload_mb: int = int(os.getenv("MAX_UPLOAD_MB", "1024"))
     default_dpi: int = int(os.getenv("PDF_DPI", "300"))
+    ocr_retry_dpi: int = int(os.getenv("OCR_RETRY_DPI", "450"))
+    ocr_min_page_chars: int = int(os.getenv("OCR_MIN_PAGE_CHARS", "80"))
     pdf_renderer: str = os.getenv("PDF_RENDERER", "auto").lower()
     default_ocr_lang: str = os.getenv("OCR_LANG", "ben")
     ocr_oem: int = int(os.getenv("OCR_OEM", "1"))
